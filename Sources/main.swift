@@ -398,7 +398,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NotificationCenter.default.addObserver(self, selector: #selector(dayChanged), name: .NSCalendarDayChanged, object: nil)
         NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(dayChanged), name: NSWorkspace.didWakeNotification, object: nil)
         store.requestAccess()
-        if SMAppService.mainApp.status != .enabled { try? SMAppService.mainApp.register() }
+        // Registered once on first launch; after that the "Launch at login" menu item decides.
+        if !UserDefaults.standard.bool(forKey: "loginItemSet") {
+            UserDefaults.standard.set(true, forKey: "loginItemSet")
+            if SMAppService.mainApp.status != .enabled { try? SMAppService.mainApp.register() }
+        }
     }
 
     func updateTitle() {
@@ -412,9 +416,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    @objc func toggleLogin() {
+        let service = SMAppService.mainApp
+        if service.status == .enabled { try? service.unregister() } else { try? service.register() }
+    }
+
     @objc func clicked() {
         if NSApp.currentEvent?.type == .rightMouseUp {
             let menu = NSMenu()
+            let login = menu.addItem(withTitle: "Launch at login", action: #selector(toggleLogin), keyEquivalent: "")
+            login.target = self
+            login.state = SMAppService.mainApp.status == .enabled ? .on : .off
             menu.addItem(withTitle: "Quit Mcal", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
             item.menu = menu
             item.button?.performClick(nil)
